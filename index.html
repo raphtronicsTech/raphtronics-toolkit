@@ -1,64 +1,350 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My First Website</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #eef2f7;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      margin: 0;
-    }
-    main {
-      background: white;
-      text-align: center;
-      padding: 40px 24px;
-      margin: 20px;
-      border-radius: 16px;
-      box-shadow: 0 8px 30px #00000015;
-    }
-    h1 { color: #183153; }
-    button {
-      padding: 12px 24px;
-      background: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 16px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1422">
+<title>Raphtronics Hub | My Resources</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b1422; --surface: #111e30; --panel: #152438; --field: #0d1828;
+  --ink: #f1f6fc; --muted: #acbbce; --line: #2a3b50;
+  --accent: #49dfbd; --accent-ink: #06271f; --accent-soft: #153c3b;
+  --zip-bg: #193e4a; --zip-text: #6ce0de; --pdf-bg: #422d45; --pdf-text: #f3afd9;
+  --danger: #ffb1ba; --glow: rgba(73,223,189,.13);
+  --shadow: 0 24px 80px rgba(3,12,26,.32);
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6fa; --surface: #fff; --panel: #f7f9fc; --field: #fff;
+  --ink: #13253b; --muted: #52667e; --line: #d8e1eb;
+  --accent: #087b68; --accent-ink: #fff; --accent-soft: #dff4ef;
+  --zip-bg: #dcefeb; --zip-text: #086359; --pdf-bg: #fbe5ef; --pdf-text: #a72c69;
+  --danger: #ae2039; --glow: rgba(8,123,104,.12);
+  --shadow: 0 24px 80px rgba(27,51,81,.10);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 15px; line-height: 1.55; }
+button,input,a { font: inherit; }
+button,a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+button:focus-visible,a:focus-visible,input:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.container { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+.header { border-bottom: 1px solid var(--line); }
+.header-inner { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: inline-flex; gap: 12px; align-items: center; font-size: 18px; letter-spacing: -.6px; font-weight: 800; }
+.brand-mark { width: 38px; height: 38px; display: grid; place-items: center;
+  border-radius: 12px; background: var(--accent); color: var(--accent-ink);
+  font-size: 24px; font-style: italic; font-weight: 900; line-height: 1; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 11px 17px; border-radius: 10px; border: 1px solid var(--line);
+  color: var(--ink); background: var(--field); font-weight: 650; font-size: 14px;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+.btn.primary { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.soft { background: transparent; }
+main { padding-top: 44px; padding-bottom: 54px; }
+.hero { position: relative; isolation: isolate; overflow: hidden; display: grid;
+  grid-template-columns: 1.18fr 1fr; gap: 34px; align-items: center; padding: 46px;
+  border-radius: 24px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.hero::before { content: ""; z-index: -1; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 10% 12%,var(--glow) 0%, transparent 54%); pointer-events: none; }
+.hero::after { content: ""; position: absolute; z-index: -1; width: 340px; height: 340px;
+  border-radius: 50%; border: 1px solid var(--line); bottom: -220px; left: 5%;
+  box-shadow: 0 0 0 46px var(--glow), 0 0 0 92px var(--glow); opacity: .36; pointer-events: none; }
+.hero-copy { max-width: 535px; }
+.eyebrow { display: flex; align-items: center; gap: 8px; color: var(--accent);
+  font-size: 14px; font-weight: 700; margin: 0 0 18px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft); display: inline-block; flex: 0 0 auto; }
+h1,h2,h3,p { margin-top: 0; }
+h1 { font-size: clamp(38px,5.3vw,65px); letter-spacing: -.065em; line-height: 1.04; margin-bottom: 20px; font-weight: 750; }
+h1 span { color: var(--accent); }
+.hero-copy > p:last-child { color: var(--muted); max-width: 440px; font-size: 17px; margin-bottom: 0; }
+.access-card { min-width: 0; border: 1px solid var(--line); background: var(--panel);
+  border-radius: 18px; padding: 28px; }
+.access-icon { display: inline-grid; place-items: center; width: 42px; height: 42px;
+  background: var(--accent-soft); border-radius: 12px; color: var(--accent); margin-bottom: 16px; font-size: 23px; font-weight: 750; }
+.lock-glyph { display: block; width: 19px; height: 15px; margin-top: 7px; border: 2px solid currentColor; border-radius: 4px; position: relative; }
+.lock-glyph::before { content: ""; position: absolute; width: 9px; height: 9px; border: 2px solid currentColor; border-bottom: 0; border-radius: 8px 8px 0 0; top: -10px; left: 50%; transform: translateX(-50%); }
+.access-card h2 { font-size: 23px; letter-spacing: -.035em; line-height: 1.2; margin-bottom: 8px; }
+.access-card p { color: var(--muted); font-size: 14px; margin-bottom: 19px; }
+.field-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.pin-wrap { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; background: var(--field); overflow: hidden; }
+.pin-wrap:focus-within { border-color: var(--accent); }
+.pin-wrap input { min-width: 0; width: 100%; flex: 1; padding: 12px; min-height: 50px; background: transparent; border: 0; outline: none; color: var(--ink); letter-spacing: 2px; }
+.pin-wrap input:focus-visible { outline: 0; }
+.pin-wrap input::placeholder { font-size: 14px; letter-spacing: 0; color: var(--muted); }
+.pin-wrap button { color: var(--muted); background: transparent; border: none;
+  font-size: 13px; font-weight: 700; padding-inline: 13px; }
+.pin-wrap button:hover { color: var(--accent); }
+.pin-wrap button:focus-visible { outline-offset: -4px; }
+#pinForm .primary { width: 100%; }
+#pinError { margin: 7px 0; min-height: 18px; color: var(--danger); font-size: 13px; }
+.access-card .small-print { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+.access-open { display: flex; flex-direction: column; align-items: flex-start; }
+.access-open .btn { align-self: stretch; }
+.library { margin-top: 42px; }
+.section-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.section-head h2 { font-size: 30px; letter-spacing: -.045em; margin: 0; line-height: 1.2; }
+.section-head p { color: var(--muted); font-size: 14px; margin: 7px 0 0; }
+.search { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); padding: 0 13px; min-width: 0; width: min(320px,100%); }
+.search span { color: var(--muted); font-size: 24px; line-height: 1; }
+.search input { background: transparent; color: var(--ink); border: none; outline: none;
+  width: 100%; padding: 13px 0; min-width: 0; }
+.search input::placeholder { color: var(--muted); }
+.search:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 18px; }
+.filter { border: 1px solid var(--line); background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 650; }
+.filter[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.filter:hover { color: var(--ink); }
+#resultCount { margin-left: auto; color: var(--muted); font-size: 13px; }
+.resource-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.resource-card { min-width: 0; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 25px; transition: border-color .18s ease, transform .18s ease; }
+.resource-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 17px; }
+.file-icon { display: grid; place-items: center; height: 52px; width: 52px; flex-shrink: 0;
+  border-radius: 12px; font-weight: 800; font-size: 13px; letter-spacing: .08em; }
+.zip { color: var(--zip-text); background: var(--zip-bg); }
+.pdf { color: var(--pdf-text); background: var(--pdf-bg); }
+.card-top .type { font-size: 13px; color: var(--muted); font-weight: 600; }
+.resource-card h3 { font-size: 21px; letter-spacing: -.03em; margin: 0 0 4px; }
+.filename { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; margin: 0 0 16px; }
+.description { color: var(--muted); margin-bottom: 26px; font-size: 14px; }
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
+.card-actions .btn { flex: 1 1 auto; }
+.empty { border: 1px dashed var(--line); border-radius: 16px; padding: 32px; text-align: center; color: var(--muted); }
+.notice { color: var(--muted); font-size: 12px; margin: 23px 0 0; }
+.footer { border-top: 1px solid var(--line); padding: 22px 0 32px; color: var(--muted); font-size: 13px; }
+.footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 850px) { .container { width: calc(100% - 44px); }
+  .hero { padding: 30px; gap: 26px; grid-template-columns: 1fr; }
+  .hero-copy { max-width: 620px; }
+  .access-card { width: 100%; }
+}
+@media (max-width: 600px) { .container { width: calc(100% - 32px); }
+  .header-inner { min-height: 70px; gap: 8px; }
+  .brand { font-size: 16px; gap: 8px; }
+  .brand-mark { width: 34px; height: 34px; font-size: 20px; }
+  .header-actions .btn { font-size: 12px; padding: 9px 11px; }
+  main { padding-top: 24px; padding-bottom: 36px; }
+  .hero { padding: 24px 18px; border-radius: 18px; }
+  h1 { font-size: clamp(36px,11vw,49px); }
+  .hero-copy > p:last-child { font-size: 15px; }
+  .access-card { padding: 20px 17px; }
+  .section-head { align-items: stretch; flex-direction: column; gap: 14px; }
+  .search { width: 100%; }
+  .resource-grid { grid-template-columns: 1fr; }
+  .resource-card { padding: 20px; }
+  #resultCount { margin-left: 0; flex-basis: 100%; padding-top: 5px; }
+  .footer-inner { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition: none !important; } }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Welcome to my website!</h1>
-    <p>This Website is hosted on GitHub Pages.</p>
-    <button onclick="alert('Hello! dude')">
-      Click me
-    </button>
-    <h2>My Downloads</h2>
+<header class="header">
+  <div class="container header-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">R</span> Raphtronics Hub</div>
+    <div class="header-actions">
+      <button class="btn soft" id="themeButton" type="button" aria-label="Switch to light mode">☀ Light mode</button>
+    </div>
+  </div>
+</header>
+<main class="container">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="status-dot"></span> My resource library</p>
+      <h1 id="heroTitle">Useful resources.<br><span>One place.</span></h1>
+      <p>Access my software utilities, scripts and documents from any device.</p>
+    </div>
+    <div class="access-card" id="loginSection">
+      <div class="access-icon" aria-hidden="true"><span class="lock-glyph"></span></div>
+      <h2>Open your library</h2>
+      <p>Enter the PIN to reveal the available downloads.</p>
+      <form id="pinForm">
+        <label class="field-label" for="pinInput">Access PIN</label>
+        <div class="pin-wrap">
+          <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" aria-describedby="pinError" required>
+          <button type="button" id="showPin" aria-label="Show PIN" aria-pressed="false">Show</button>
+        </div>
+        <div id="pinError" role="status"></div>
+        <button class="btn primary" type="submit">Unlock downloads <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="small-print">The PIN hides the page's links only. It does not secure public files.</p>
+      <noscript><p>Enable JavaScript to reveal the downloads.</p></noscript>
+    </div>
+    <div class="access-card access-open" id="unlockedSection" hidden>
+      <div class="access-icon" aria-hidden="true">✓</div>
+      <h2>Downloads unlocked</h2>
+      <p>Browse the available resources below or lock the downloads when you're finished.</p>
+      <button class="btn soft" id="lockButton" type="button">Lock downloads</button>
+    </div>
+  </section>
 
-<p>
-    <a href="Auto_File_Transfer_v1.zip" download>
-        Download Auto File Transfer
-    </a>
-</p>
+  <section class="library" id="downloadsSection" hidden aria-labelledby="libraryTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="libraryTitle">Resource library</h2>
+        <p>Browse software and documents.</p>
+      </div>
+      <label class="search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" id="searchInput" placeholder="Search resources..." aria-label="Search resources">
+      </label>
+    </div>
+    <div class="filters" role="group" aria-label="Filter resources">
+      <button class="filter" type="button" data-category="all" aria-pressed="true">All files</button>
+      <button class="filter" type="button" data-category="software" aria-pressed="false">Software</button>
+      <button class="filter" type="button" data-category="documents" aria-pressed="false">Documents</button>
+      <span id="resultCount" role="status">2 resources</span>
+    </div>
 
-<p>
-    <a href="mContact.pdf" target="_blank" rel="noopener">
-        View my Contacts
-    </a>
-</p>
+    <!-- Add more resource cards here. Keep the filenames identical to your GitHub files.
+         Anything published to a public repository remains accessible without the PIN. -->
+    <div class="resource-grid">
+      <article class="resource-card" data-type="software">
+        <div class="card-top">
+          <span class="file-icon zip">ZIP</span>
+          <span class="type">Software utility</span>
+        </div>
+        <h3>Auto File Transfer</h3>
+        <p class="filename">Auto_File_Transfer_v1.zip</p>
+        <p class="description">Automatic file copying and transfer utility.</p>
+        <div class="card-actions">
+          <a class="btn primary" href="Auto_File_Transfer_v1.zip" download>Download ZIP <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+      <article class="resource-card" data-type="documents">
+        <div class="card-top">
+          <span class="file-icon pdf">PDF</span>
+          <span class="type">Document</span>
+        </div>
+        <h3>My Contacts</h3>
+        <p class="filename">mContact.pdf</p>
+        <p class="description">Contact reference document.</p>
+        <div class="card-actions">
+          <a class="btn soft" href="mContact.pdf" target="_blank" rel="noopener noreferrer">View PDF <span aria-hidden="true">↗</span></a>
+          <a class="btn primary" href="mContact.pdf" download>Download <span aria-hidden="true">↓</span></a>
+        </div>
+      </article>
+    </div>
+    <div class="empty" id="emptyState" hidden>No resources match your search.</div>
+    <p class="notice">Files in a public GitHub repository are accessible through their direct URLs.</p>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container footer-inner"><span>Raphtronics Hub</span><span>Hosted on GitHub Pages</span></div>
+</footer>
+<script>
+  // Change this demonstration PIN. It is visible in the public source code.
+  const CORRECT_PIN = "1234";
+  const byId = id => document.getElementById(id);
+  const pinInput = byId("pinInput");
+  const pinError = byId("pinError");
+  const loginSection = byId("loginSection");
+  const unlockedSection = byId("unlockedSection");
+  const downloadsSection = byId("downloadsSection");
+  const showPinButton = byId("showPin");
+  const searchInput = byId("searchInput");
+  const themeButton = byId("themeButton");
+  const cards = Array.from(document.querySelectorAll(".resource-card"));
+  const filters = Array.from(document.querySelectorAll(".filter"));
+  let activeCategory = "all";
 
-<p>
-    <a href="mContact.pdf" download>
-        Download my Contacts
-    </a>
-</p>
-  </main>
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const dark = theme === "dark";
+    themeButton.textContent = dark ? "☀ Light mode" : "☾ Dark mode";
+    themeButton.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#0b1422" : "#f3f6fa";
+    try { localStorage.setItem("raphtronics-theme", theme); } catch (_) {}
+  }
+  let savedTheme = "dark";
+  try { if (localStorage.getItem("raphtronics-theme") === "light") savedTheme = "light"; } catch (_) {}
+  setTheme(savedTheme);
+  themeButton.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+  function setPinVisible(visible) {
+    pinInput.type = visible ? "text" : "password";
+    showPinButton.textContent = visible ? "Hide" : "Show";
+    showPinButton.setAttribute("aria-label", visible ? "Hide PIN" : "Show PIN");
+    showPinButton.setAttribute("aria-pressed", String(visible));
+  }
+  showPinButton.addEventListener("click", () => setPinVisible(pinInput.type === "password"));
+
+  function updateResources() {
+    const query = searchInput.value.trim().toLowerCase();
+    let shown = 0;
+    cards.forEach(card => {
+      const categoryMatch = activeCategory === "all" || card.dataset.type === activeCategory;
+      const queryMatch = card.textContent.toLowerCase().includes(query);
+      card.hidden = !(categoryMatch && queryMatch);
+      if (!card.hidden) shown++;
+    });
+    byId("resultCount").textContent = shown + (shown === 1 ? " resource" : " resources");
+    byId("emptyState").hidden = shown !== 0;
+  }
+
+  function setCategory(category) {
+    activeCategory = category;
+    filters.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.category === category)));
+    updateResources();
+  }
+  filters.forEach(button => button.addEventListener("click", () => setCategory(button.dataset.category)));
+  searchInput.addEventListener("input", updateResources);
+
+  function resetPin() {
+    pinInput.value = "";
+    pinInput.removeAttribute("aria-invalid");
+    pinError.textContent = "";
+    setPinVisible(false);
+  }
+  function lockDownloads() {
+    downloadsSection.hidden = true;
+    unlockedSection.hidden = true;
+    loginSection.hidden = false;
+    resetPin();
+    searchInput.value = "";
+    setCategory("all");
+  }
+  byId("pinForm").addEventListener("submit", event => {
+    event.preventDefault();
+    if (pinInput.value !== CORRECT_PIN) {
+      pinError.textContent = "Incorrect PIN. Please try again.";
+      pinInput.setAttribute("aria-invalid", "true");
+      pinInput.select();
+      return;
+    }
+    resetPin();
+    loginSection.hidden = true;
+    unlockedSection.hidden = false;
+    downloadsSection.hidden = false;
+    setCategory("all");
+    byId("lockButton").focus();
+  });
+  pinInput.addEventListener("input", () => {
+    pinError.textContent = "";
+    pinInput.removeAttribute("aria-invalid");
+  });
+  byId("lockButton").addEventListener("click", () => {
+    lockDownloads();
+    pinInput.focus();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) lockDownloads(); });
+  lockDownloads();
+</script>
 </body>
 </html>
