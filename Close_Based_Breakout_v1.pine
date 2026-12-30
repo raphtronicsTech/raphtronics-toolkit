@@ -1,0 +1,103 @@
+//@version=6
+indicator("Close-Based Structure Breakout v1", shorttitle="CloseBO v1", overlay=true, max_bars_back=128, max_lines_count=500)
+
+// SETUP
+int maxSetupCandles = input.int(5, "Maximum candles per setup (X + Y + Z)", minval=3, maxval=50, group="Setup")
+bool requireBodyColor = input.bool(true, "Require matching candle body direction", tooltip="When enabled, bullish/bearish candles must have the corresponding body color AND a higher/lower close than the previous close. Disable for pure line-chart direction.", group="Setup")
+string signalDirection = input.string("Both", "Signal direction", options=["Both", "Buy only", "Sell only"], group="Setup")
+
+// OPTIONAL TREND FILTER
+bool useEMA = input.bool(false, "Enable EMA trend filter", group="Trend filter")
+int emaLength = input.int(50, "EMA length", minval=1, maxval=200, group="Trend filter")
+bool showEMA = input.bool(false, "Show EMA", group="Trend filter")
+
+// DISPLAY
+bool showSignals = input.bool(true, "Show BUY / SELL labels", group="Display")
+bool showLevels = input.bool(true, "Show broken closing-price levels", group="Display")
+string markerPosition = input.string("Next candle", "Signal label position", options=["Next candle", "Breakout candle"], group="Display")
+int markerOffset = markerPosition == "Next candle" ? 1 : 0
+
+// Direction is always based on changes in closing price.
+// Optional body confirmation uses open only to check candle color.
+// No high, low, pivot or lookahead data is used.
+bool up = close > close[1] and (not requireBodyColor or close > open)
+bool dn = close < close[1] and (not requireBodyColor or close < open)
+
+// Read the latest consecutive pattern backwards from the current bar:
+// [X: one directional candle] [Y: opposite candles] [Z: directional candles].
+// X is automatically the most recent directional candle before Y.
+// A = close immediately before X; B = X close; C = extreme Y close.
+f_pattern(bool bullish, int limit) =>
+    bool detected = false
+    float level = na
+    int xOffset = na
+    int total = 0
+    int zCount = 0
+    int yCount = 0
+    int k = 0
+    float pullback = na
+
+    if barstate.isconfirmed and bar_index >= 3
+        // Current continuation Z must be consecutive in the breakout direction.
+        while k < limit - 1 and (bullish ? up[k] : dn[k])
+            zCount += 1
+            k += 1
+
+        // Pullback Y must be consecutive in the opposite direction.
+        if zCount > 0
+            while k < limit - 1 and (bullish ? dn[k] : up[k])
+                pullback := na(pullback) ? close[k] : (bullish ? math.min(pullback, close[k]) : math.max(pullback, close[k]))
+                yCount += 1
+                k += 1
+
+        // The single candle before Y is X. Its preceding close is A.
+        if zCount > 0 and yCount > 0 and k < limit and (bullish ? up[k] : dn[k]) and not na(close[k + 1])
+            float pointA = close[k + 1]
+            float pointB = close[k]
+
+            // Equality with A is allowed; closing beyond A invalidates.
+            bool validPullback = bullish ? pullback >= pointA : pullback <= pointA
+
+            // Fire only on the FIRST confirmed close beyond B.
+            bool firstBreak = bullish ? (close > pointB and close[1] <= pointB) : (close < pointB and close[1] >= pointB)
+
+            total := zCount + yCount + 1
+            detected := validPullback and firstBreak and total <= limit
+            if detected
+                level := pointB
+                xOffset := k
+
+    [detected, level, xOffset, total]
+
+// Independent bullish and bearish pattern detection.
+[rawBuy, buyLevel, buyXOffset, buyCount] = f_pattern(true, maxSetupCandles)
+[rawSell, sellLevel, sellXOffset, sellCount] = f_pattern(false, maxSetupCandles)
+
+// Optional trend filtering uses only the chart timeframe's close-based EMA.
+float trendEMA = ta.ema(close, emaLength)
+bool buySignal = rawBuy and signalDirection != "Sell only" and (not useEMA or close > trendEMA)
+bool sellSignal = rawSell and signalDirection != "Buy only" and (not useEMA or close < trendEMA)
+
+plot(showEMA ? trendEMA : na, title="Trend EMA", color=color.orange, linewidth=2)
+
+// Labels are plotted on the chosen candle, but alerts fire at D's close.
+plotshape(showSignals and buySignal, title="BUY signal", style=shape.labelup, location=location.belowbar, color=color.green, text="BUY", textcolor=color.white, size=size.tiny, offset=markerOffset)
+plotshape(showSignals and sellSignal, title="SELL signal", style=shape.labeldown, location=location.abovebar, color=color.red, text="SELL", textcolor=color.white, size=size.tiny, offset=markerOffset)
+
+// Mark the exact closing-price breakout reference from X to D.
+if showLevels and buySignal
+    line.new(x1=bar_index - buyXOffset, y1=buyLevel, x2=bar_index, y2=buyLevel, xloc=xloc.bar_index, color=color.green, style=line.style_dashed, width=1)
+if showLevels and sellSignal
+    line.new(x1=bar_index - sellXOffset, y1=sellLevel, x2=bar_index, y2=sellLevel, xloc=xloc.bar_index, color=color.red, style=line.style_dashed, width=1)
+
+// Create an alert using any of these three conditions.
+// Choose "Once Per Bar Close" in the TradingView alert dialog.
+alertcondition(buySignal, title="BUY Breakout", message="BUY | {{ticker}} | {{interval}} | Close: {{close}}")
+alertcondition(sellSignal, title="SELL Breakout", message="SELL | {{ticker}} | {{interval}} | Close: {{close}}")
+alertcondition(buySignal or sellSignal, title="Any Breakout", message="Confirmed close-based breakout | {{ticker}} | {{interval}} | Close: {{close}}")
+
+// Choose "Any alert() function call" for one alert with directional messages.
+if buySignal
+    alert("BUY | " + syminfo.ticker + " | " + timeframe.period + " | Close: " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+if sellSignal
+    alert("SELL | " + syminfo.ticker + " | " + timeframe.period + " | Close: " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)

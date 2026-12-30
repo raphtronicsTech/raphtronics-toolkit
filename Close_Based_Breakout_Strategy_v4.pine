@@ -1,0 +1,305 @@
+//@version=6
+strategy("Close-Based Breakout Strategy v4", shorttitle="CloseBO V4", overlay=true, max_bars_back=128, max_lines_count=500, pyramiding=0, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.percent, commission_value=0, slippage=0, calc_on_every_tick=true, calc_on_order_fills=true, process_orders_on_close=false, margin_long=100, margin_short=100)
+
+// SETUP
+int maxSetupCandles = input.int(5, "Maximum candles per setup (X + Y + Z)", minval=3, maxval=50, group="Setup")
+bool requireBodyColor = input.bool(true, "Require matching candle body direction", tooltip="When enabled, bullish/bearish candles must have the corresponding body color AND a higher/lower close than the previous close. Disable for pure line-chart direction.", group="Setup")
+string signalDirection = input.string("Both", "Signal direction", options=["Both", "Buy only", "Sell only"], group="Setup")
+
+// OPTIONAL TREND FILTER
+bool useEMA = input.bool(false, "Enable EMA trend filter", group="Trend filter")
+int emaLength = input.int(50, "EMA length", minval=1, maxval=200, group="Trend filter")
+bool showEMA = input.bool(false, "Show EMA", group="Trend filter")
+
+// BACKTEST
+float rewardRisk = input.float(2.0, "Reward to risk (R)", minval=0.1, step=0.1, group="Backtest")
+bool showTradePrices = input.bool(true, "Show active entry / SL / TP", group="Backtest")
+bool showRStats = input.bool(true, "Show gross R statistics", group="Backtest")
+
+// STOP-LOSS
+string stopMode = input.string("B + Z open fallback", "Stop-loss mode", options=["B + Z open fallback", "B only", "Z candle wick (v1)"], group="Stop-loss")
+string proximityMode = input.string("Z body percentage", "Minimum distance mode", options=["Z body percentage", "Ticks"], group="Stop-loss")
+float minBodyPercent = input.float(25.0, "Minimum B distance (% of Z body)", minval=0.0, maxval=100.0, step=1.0, tooltip="When the distance from actual entry to B is smaller than this fraction of the final breakout candle's absolute open-close body, use its open if it lies farther away on the correct side of B.", group="Stop-loss")
+int minTicks = input.int(10, "Minimum B distance (ticks)", minval=0, tooltip="Used when Minimum distance mode is Ticks. One tick is syminfo.mintick, not necessarily one pip.", group="Stop-loss")
+
+// BREAK-EVEN
+bool enableBE = input.bool(true, "Enable breakeven / profit lock", group="Breakeven")
+float beTriggerR = input.float(1.5, "Stop activation (R)", minval=0.1, step=0.1, tooltip="When profit reaches this multiple of ORIGINAL risk, move SL to the configured profit lock. Activation must be below the TP.", group="Breakeven")
+float beLockR = input.float(0.5, "Profit to lock (R)", minval=0.0, step=0.1, tooltip="0 = breakeven; 0.5 = lock +0.5R. Must be strictly below Stop activation (R). The resulting stop is rounded toward entry to a valid tick.", group="Breakeven")
+string beTriggerMode = input.string("Price touch", "Breakeven trigger mode", options=["Price touch", "Candle close"], tooltip="Price touch: updates on realtime ticks. On ordinary historical bars, a touch is evaluated at bar close, not retroactively. Candle close: requires a confirmed close beyond the activation level.", group="Breakeven")
+
+// DISPLAY
+bool showSignals = input.bool(true, "Show BUY / SELL labels", group="Display")
+bool showLevels = input.bool(true, "Show broken closing-price levels", group="Display")
+string markerPosition = input.string("Next candle", "Signal label position", options=["Next candle", "Breakout candle"], group="Display")
+int markerOffset = markerPosition == "Next candle" ? 1 : 0
+
+// Direction is always based on changes in closing price.
+// Optional body confirmation uses open only to check candle color.
+// No high, low, pivot or lookahead data is used for signal detection.
+bool up = close > close[1] and (not requireBodyColor or close > open)
+bool dn = close < close[1] and (not requireBodyColor or close < open)
+
+// Read the latest consecutive pattern backwards from the current bar:
+// [X: one directional candle] [Y: opposite candles] [Z: directional candles].
+// X is automatically the most recent directional candle before Y.
+// A = close immediately before X; B = X close; C = extreme Y close.
+f_pattern(bool bullish, int limit) =>
+    bool detected = false
+    float level = na
+    int xOffset = na
+    int total = 0
+    int zCount = 0
+    int yCount = 0
+    int k = 0
+    float pullback = na
+
+    if barstate.isconfirmed and bar_index >= 3
+        // Current continuation Z must be consecutive in the breakout direction.
+        while k < limit - 1 and (bullish ? up[k] : dn[k])
+            zCount += 1
+            k += 1
+
+        // Pullback Y must be consecutive in the opposite direction.
+        if zCount > 0
+            while k < limit - 1 and (bullish ? dn[k] : up[k])
+                pullback := na(pullback) ? close[k] : (bullish ? math.min(pullback, close[k]) : math.max(pullback, close[k]))
+                yCount += 1
+                k += 1
+
+        // The single candle before Y is X. Its preceding close is A.
+        if zCount > 0 and yCount > 0 and k < limit and (bullish ? up[k] : dn[k]) and not na(close[k + 1])
+            float pointA = close[k + 1]
+            float pointB = close[k]
+
+            // Equality with A is allowed; closing beyond A invalidates.
+            bool validPullback = bullish ? pullback >= pointA : pullback <= pointA
+
+            // Fire only on the FIRST confirmed close beyond B.
+            bool firstBreak = bullish ? (close > pointB and close[1] <= pointB) : (close < pointB and close[1] >= pointB)
+
+            total := zCount + yCount + 1
+            detected := validPullback and firstBreak and total <= limit
+            if detected
+                level := pointB
+                xOffset := k
+
+    [detected, level, xOffset, total]
+
+// Independent bullish and bearish pattern detection.
+[rawBuy, buyLevel, buyXOffset, buyCount] = f_pattern(true, maxSetupCandles)
+[rawSell, sellLevel, sellXOffset, sellCount] = f_pattern(false, maxSetupCandles)
+
+// Optional trend filtering uses only the chart timeframe's close-based EMA.
+float trendEMA = ta.ema(close, emaLength)
+bool buySignal = rawBuy and signalDirection != "Sell only" and (not useEMA or close > trendEMA)
+bool sellSignal = rawSell and signalDirection != "Buy only" and (not useEMA or close < trendEMA)
+
+plot(showEMA ? trendEMA : na, title="Trend EMA", color=color.orange, linewidth=2)
+
+// --- EXECUTION ---
+// A market order is placed only at Z's confirmed close.
+// With process_orders_on_close=false it fills at the next available open.
+// Recalculation on fills lets the exit bracket use the actual entry price.
+// Historical fill executions can expose a bar's final OHLC, so never use
+// a fill execution to generate a new entry signal.
+
+varip int seenOpenTrades = 0
+varip int seenClosedTrades = 0
+bool entryFilled = strategy.opentrades > seenOpenTrades
+bool exitFilled = strategy.closedtrades > seenClosedTrades
+bool fillExecution = entryFilled or exitFilled or strategy.opentrades != seenOpenTrades
+
+varip float pendingSL = na
+varip float pendingZOpen = na
+varip float pendingMinDistance = na
+varip int pendingBar = na
+varip int lastOrderBar = na
+varip float liveEntry = na
+varip float liveSL = na
+varip float liveTP = na
+varip float liveRisk = na
+varip float liveBELevel = na
+varip float liveLockSL = na
+varip bool beMoved = false
+varip float sumR = 0.0
+varip int countedR = 0
+varip int invalidGaps = 0
+varip int fallbackStops = 0
+varip int beActivations = 0
+varip int beStopExits = 0
+
+// On a close fill, account for the realized movement in units of initial risk.
+// Gross R excludes commission, but uses actual emulator entry and exit prices.
+if exitFilled
+    if beMoved and strategy.closedtrades.exit_comment(strategy.closedtrades - 1) == "Moved SL"
+        beStopExits += 1
+    if not na(liveRisk) and liveRisk > 0
+        int t = strategy.closedtrades - 1
+        float signedMove = (strategy.closedtrades.exit_price(t) - strategy.closedtrades.entry_price(t)) * math.sign(strategy.closedtrades.size(t))
+        sumR += signedMove / liveRisk
+        countedR += 1
+    liveEntry := na
+    liveSL := na
+    liveTP := na
+    liveRisk := na
+    liveBELevel := na
+    liveLockSL := na
+    beMoved := false
+    pendingSL := na
+    pendingZOpen := na
+    pendingMinDistance := na
+    pendingBar := na
+
+// Entry fill: begin with B (or the v1 wick in legacy mode).
+// Decide proximity from the actual fill, using only the saved Z candle data.
+// BUY fallback requires Z open < B; SELL fallback requires Z open > B.
+// If a gap/slippage puts the actual fill at or beyond the stop, exit
+// immediately: a positive initial risk no longer exists for this setup.
+if entryFilled and strategy.position_size != 0
+    liveEntry := strategy.position_avg_price
+    liveSL := pendingSL
+    liveBELevel := na
+    liveLockSL := na
+    beMoved := false
+    bool isLong = strategy.position_size > 0
+    float distanceToBase = isLong ? liveEntry - pendingSL : pendingSL - liveEntry
+    bool tooClose = not na(distanceToBase) and (distanceToBase < pendingMinDistance or distanceToBase < syminfo.mintick * 0.5)
+    bool correctSide = not na(pendingZOpen) and (isLong ? pendingZOpen < pendingSL : pendingZOpen > pendingSL)
+    float fallbackRisk = isLong ? liveEntry - pendingZOpen : pendingZOpen - liveEntry
+    bool validFallback = correctSide and not na(fallbackRisk) and fallbackRisk >= syminfo.mintick * 0.5
+
+    // If a too-close B is still a valid stop but the Z open is ineligible,
+    // retain B. If neither chosen stop is valid, close the gap entry immediately.
+    if stopMode == "B + Z open fallback" and tooClose and validFallback
+        liveSL := pendingZOpen
+        fallbackStops += 1
+
+    liveRisk := isLong ? liveEntry - liveSL : liveSL - liveEntry
+    pendingSL := na
+    pendingZOpen := na
+    pendingMinDistance := na
+    pendingBar := na
+
+    if na(liveRisk) or liveRisk < syminfo.mintick * 0.5
+        liveTP := na
+        invalidGaps += 1
+        if isLong
+            strategy.close("Long", immediately=true, comment="Invalid gap / stop")
+        else
+            strategy.close("Short", immediately=true, comment="Invalid gap / stop")
+    else
+        liveTP := math.round_to_mintick(isLong ? liveEntry + rewardRisk * liveRisk : liveEntry - rewardRisk * liveRisk)
+        // A very small custom RR may round to entry; keep at least one tick.
+        liveTP := isLong ? math.max(liveTP, liveEntry + syminfo.mintick) : math.min(liveTP, liveEntry - syminfo.mintick)
+        // Round the trigger away from entry, so it cannot activate early.
+        float rawBE = isLong ? liveEntry + beTriggerR * liveRisk : liveEntry - beTriggerR * liveRisk
+        float beTicks = rawBE / syminfo.mintick
+        float roundedBE = math.round_to_mintick((isLong ? math.ceil(beTicks - 1e-8) : math.floor(beTicks + 1e-8)) * syminfo.mintick)
+        // Profit lock is calculated from ORIGINAL R, rounded toward entry.
+        // 0.5R is a positive price move for a BUY, negative for a SELL.
+        float lockTicks = math.floor(beLockR * liveRisk / syminfo.mintick + 1e-8)
+        float roundedLock = math.round_to_mintick(isLong ? liveEntry + lockTicks * syminfo.mintick : liveEntry - lockTicks * syminfo.mintick)
+        // Only activate when lock < trigger < TP (also after tick rounding).
+        if enableBE and beLockR < beTriggerR and beTriggerR < rewardRisk and (isLong ? roundedLock < roundedBE and roundedBE < liveTP : roundedLock > roundedBE and roundedBE > liveTP)
+            liveBELevel := roundedBE
+            liveLockSL := roundedLock
+
+        if isLong
+            strategy.exit("Long SL/TP", from_entry="Long", stop=liveSL, limit=liveTP, comment_profit="TP", comment_loss="SL")
+        else
+            strategy.exit("Short SL/TP", from_entry="Short", stop=liveSL, limit=liveTP, comment_profit="TP", comment_loss="SL")
+
+// --- BREAKEVEN / PROFIT LOCK MANAGEMENT ---
+// Keep liveRisk and liveTP unchanged; only the stop order is modified.
+// Do not use the final historical OHLC on a fill execution (lookahead).
+// Standard historical price-touch tests evaluate the high/low at bar CLOSE.
+// Do NOT enable TradingView's "On history bar tick" execution setting for this
+// script: historical barstate.isconfirmed can be true on intrabar ticks,
+// which would interfere with confirmed-close entry detection.
+bool touchMode = beTriggerMode == "Price touch"
+bool beCanCheck = enableBE and not beMoved and not na(liveBELevel) and not na(liveLockSL) and not fillExecution and strategy.position_size != 0 and (barstate.isconfirmed or (touchMode and barstate.isrealtime))
+
+if beCanCheck
+    bool longTrade = strategy.position_size > 0
+    float observed = touchMode and barstate.ishistory ? (longTrade ? high : low) : close
+    bool reached = longTrade ? observed >= liveBELevel : observed <= liveBELevel
+    if reached
+        // Never loosen the stop, never recalculate the original R or TP.
+        liveSL := longTrade ? math.max(liveSL, liveLockSL) : math.min(liveSL, liveLockSL)
+        beMoved := true
+        beActivations += 1
+        if longTrade
+            strategy.exit("Long SL/TP", from_entry="Long", stop=liveSL, limit=liveTP, comment_profit="TP", comment_loss="Moved SL")
+        else
+            strategy.exit("Short SL/TP", from_entry="Short", stop=liveSL, limit=liveTP, comment_profit="TP", comment_loss="Moved SL")
+
+// Clear an expired pending state, e.g. if insufficient funds rejected entry.
+if not fillExecution and barstate.isconfirmed and strategy.position_size == 0 and not na(pendingBar) and bar_index > pendingBar
+    pendingBar := na
+    pendingSL := na
+    pendingZOpen := na
+    pendingMinDistance := na
+
+// No pyramiding and no signal-triggered reversal: hold to SL or TP.
+// Store the breakout level and the final Z candle's OPEN before the market order.
+// No data from the next bar is used until its actual execution price is known.
+float zMinimumDistance = proximityMode == "Z body percentage" ? math.abs(close - open) * minBodyPercent / 100.0 : minTicks * syminfo.mintick
+bool canEnter = barstate.isconfirmed and not fillExecution and strategy.position_size == 0 and na(pendingBar) and (na(lastOrderBar) or lastOrderBar != bar_index)
+bool submitBuy = canEnter and buySignal
+bool submitSell = canEnter and sellSignal
+
+if submitBuy
+    pendingSL := stopMode == "Z candle wick (v1)" ? low : buyLevel
+    pendingZOpen := open
+    pendingMinDistance := zMinimumDistance
+    pendingBar := bar_index
+    lastOrderBar := bar_index
+    strategy.entry("Long", strategy.long)
+    if showLevels
+        line.new(x1=bar_index - buyXOffset, y1=buyLevel, x2=bar_index, y2=buyLevel, xloc=xloc.bar_index, color=color.green, style=line.style_dashed, width=1)
+
+if submitSell
+    pendingSL := stopMode == "Z candle wick (v1)" ? high : sellLevel
+    pendingZOpen := open
+    pendingMinDistance := zMinimumDistance
+    pendingBar := bar_index
+    lastOrderBar := bar_index
+    strategy.entry("Short", strategy.short)
+    if showLevels
+        line.new(x1=bar_index - sellXOffset, y1=sellLevel, x2=bar_index, y2=sellLevel, xloc=xloc.bar_index, color=color.red, style=line.style_dashed, width=1)
+
+// Record counts at the end of EACH execution, including order-fill callbacks.
+seenOpenTrades := strategy.opentrades
+seenClosedTrades := strategy.closedtrades
+
+plotshape(showSignals and submitBuy, title="BUY order signal", style=shape.labelup, location=location.belowbar, color=color.green, text="BUY", textcolor=color.white, size=size.tiny, offset=markerOffset)
+plotshape(showSignals and submitSell, title="SELL order signal", style=shape.labeldown, location=location.abovebar, color=color.red, text="SELL", textcolor=color.white, size=size.tiny, offset=markerOffset)
+plot(showTradePrices and strategy.position_size != 0 ? liveEntry : na, title="Entry", style=plot.style_linebr, color=color.blue, linewidth=1)
+plot(showTradePrices and strategy.position_size != 0 ? liveSL : na, title="Stop loss", style=plot.style_linebr, color=color.red, linewidth=2)
+plot(showTradePrices and strategy.position_size != 0 ? liveTP : na, title="Take profit", style=plot.style_linebr, color=color.green, linewidth=2)
+plot(showTradePrices and strategy.position_size != 0 and not beMoved ? liveBELevel : na, title="Profit-lock trigger", style=plot.style_linebr, color=color.orange, linewidth=1)
+
+// Equal-risk-normalized price performance complements the Strategy Tester,
+// whose money P/L weights trades by order size and stop distance.
+var table results = table.new(position.top_right, 2, 7, border_width=1)
+if barstate.islast or barstate.islastconfirmedhistory
+    if showRStats
+        color bg = color.new(color.black, 10)
+        table.cell(results, 0, 0, "Gross R trades", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 0, str.tostring(countedR), text_color=color.white, bgcolor=bg)
+        table.cell(results, 0, 1, "Total gross R", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 1, str.tostring(sumR, "#.##") + "R", text_color=sumR >= 0 ? color.lime : color.red, bgcolor=bg)
+        table.cell(results, 0, 2, "Average gross R", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 2, countedR > 0 ? str.tostring(sumR / countedR, "#.###") + "R" : "N/A", text_color=color.white, bgcolor=bg)
+        table.cell(results, 0, 3, "Invalid gap entries", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 3, str.tostring(invalidGaps), text_color=color.white, bgcolor=bg)
+        table.cell(results, 0, 4, "Z-open fallback stops", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 4, str.tostring(fallbackStops), text_color=color.white, bgcolor=bg)
+        table.cell(results, 0, 5, "SL move activations", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 5, str.tostring(beActivations), text_color=color.white, bgcolor=bg)
+        table.cell(results, 0, 6, "Moved SL exits", text_color=color.white, bgcolor=bg)
+        table.cell(results, 1, 6, str.tostring(beStopExits), text_color=color.white, bgcolor=bg)
+    else
+        table.clear(results, 0, 0, 1, 6)
+
