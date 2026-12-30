@@ -151,6 +151,61 @@ h1 span { color: var(--accent); }
   .footer-inner { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition: none !important; } }
+
+/* Cloud notebook */
+.hub-nav { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
+.hub-tab { padding:10px 18px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--muted); font-size:14px; font-weight:700; }
+.hub-tab[aria-pressed="true"] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
+.hub-tab:hover { color:var(--ink); }
+.notes-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:22px; }
+.notes-top h1 { font-size:clamp(30px,4vw,47px); margin-bottom:9px; letter-spacing:-.05em; line-height:1.1; }
+.notes-top p { color:var(--muted); margin:0; }
+.notes-top-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+.notes-user { font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+.notes-panel { border:1px solid var(--line); background:var(--surface); border-radius:18px; padding:24px; box-shadow:var(--shadow); min-width:0; }
+.notes-auth { max-width:460px; margin:auto; }
+.notes-auth h2 { margin-bottom:7px; font-size:23px; }
+.notes-auth p { color:var(--muted); font-size:14px; }
+.notes-input { background:var(--field); color:var(--ink); border:1px solid var(--line); width:100%; padding:12px; border-radius:10px; font:inherit; min-width:0; }
+.notes-input::placeholder { color:var(--muted); }
+.notes-input:focus { border-color:var(--accent); }
+.notes-auth label { display:block; font-weight:650; font-size:13px; margin:16px 0 7px; }
+.notes-auth button[type=submit] { margin-top:18px; width:100%; }
+.notes-auth .note-message { margin:10px 0 0; min-height:20px; }
+.note-message { font-size:13px; margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.note-message[data-kind="error"] { color:var(--danger); }
+.note-message[data-kind="success"] { color:var(--accent); }
+.note-layout { display:grid; grid-template-columns:minmax(240px, .85fr) minmax(0, 1.65fr); gap:18px; align-items:start; }
+.note-sidebar { padding:19px; }
+.note-sidebar-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; }
+.note-sidebar-head h2 { margin:0; font-size:18px; letter-spacing:-.025em; }
+.note-sidebar-head .btn { padding:8px 12px; min-height:38px; }
+.note-list { display:grid; gap:8px; margin-top:14px; max-height:620px; overflow:auto; }
+.note-list-item { display:block; width:100%; text-align:left; border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--ink); padding:14px 12px; min-width:0; }
+.note-list-item:hover,.note-list-item[aria-current="true"] { border-color:var(--accent); }
+.note-list-item[aria-current="true"] { background:var(--accent-soft); }
+.note-list-item strong,.note-list-item small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.note-list-item strong { font-size:15px; }
+.note-list-item small { font-size:12px; color:var(--muted); margin-top:4px; }
+.note-editor { padding:24px; }
+.note-editor-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; }
+.note-editor-head h2 { font-size:20px; margin:0; }
+.note-editor label { display:block; font-size:13px; font-weight:650; margin-bottom:5px; }
+.note-fields { display:grid; grid-template-columns:1.8fr 1fr; gap:12px; margin-bottom:14px; }
+#noteBody { min-height:300px; resize:vertical; line-height:1.65; }
+.note-editor-actions,.note-backups { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.note-editor-actions .btn { min-height:40px; padding:9px 13px; }
+.note-danger { color:var(--danger); }
+.note-empty { min-height:340px; display:grid; place-content:center; text-align:center; color:var(--muted); padding:18px; }
+.note-empty h2 { color:var(--ink); margin:0 0 5px; }
+.note-empty p { margin:0; }
+.notes-caption { font-size:12px; color:var(--muted); margin:14px 0 0; }
+button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+@media(max-width:780px) { .note-layout { grid-template-columns:1fr; }
+  .note-list { max-height:280px; } .notes-top { flex-wrap:wrap; } .notes-top-actions { justify-content:flex-start; } }
+@media(max-width:600px) { .notes-panel { padding:16px; } .note-fields { grid-template-columns:1fr; } .note-editor-head { flex-wrap:wrap; }
+  .hub-nav { margin-bottom:18px; } .hub-tab { padding:9px 14px; } #noteBody { min-height:260px; } }
+
 </style>
 </head>
 <body>
@@ -163,6 +218,11 @@ h1 span { color: var(--accent); }
   </div>
 </header>
 <main class="container">
+  <nav class="hub-nav" aria-label="Raphtronics Hub sections">
+    <button type="button" class="hub-tab" id="downloadsTab" aria-pressed="true">Downloads</button>
+    <button type="button" class="hub-tab" id="notesTab" aria-pressed="false">My Notes</button>
+  </nav>
+  <div id="resourcesView">
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-copy">
       <p class="eyebrow"><span class="status-dot"></span> My resource library</p>
@@ -243,6 +303,84 @@ h1 span { color: var(--accent); }
     <div class="empty" id="emptyState" hidden>No resources match your search.</div>
     <p class="notice">Files in a public GitHub repository are accessible through their direct URLs.</p>
   </section>
+</div>
+<section class="cloud-notes" id="notesView" aria-labelledby="notesTitle" hidden>
+  <div class="notes-top">
+    <div>
+      <h1 id="notesTitle">My Notes</h1>
+      <p>Capture ideas, keep them organized and access them on any device.</p>
+    </div>
+    <div class="notes-top-actions" id="notesAccountActions" hidden>
+      <span class="notes-user" id="notesUser"></span>
+      <button class="btn soft" type="button" id="notesSync">Sync now</button>
+      <button class="btn soft" type="button" id="notesLogout">Sign out</button>
+    </div>
+  </div>
+  <div class="notes-panel notes-auth" id="notesSetup" hidden>
+    <h2>Connect your notebook</h2>
+    <p id="notesSetupMessage">Complete the Supabase project setup and configure notes-config.js to enable cloud notes.</p>
+  </div>
+  <div class="notes-panel notes-auth" id="notesLogin" hidden>
+    <h2>Sign in to your notebook</h2>
+    <p>Use your personal Supabase account. Your notes are separate from the downloads PIN.</p>
+    <form id="notesLoginForm">
+      <label for="notesEmail">Email address</label>
+      <input class="notes-input" type="email" id="notesEmail" autocomplete="username" required>
+      <label for="notesPassword">Password</label>
+      <input class="notes-input" type="password" id="notesPassword" autocomplete="current-password" required>
+      <button class="btn primary" type="submit" id="notesLoginButton">Sign in</button>
+      <p class="note-message" id="notesAuthMessage" role="status"></p>
+    </form>
+    <p class="notes-caption">Use Sign out when accessing notes from a shared device.</p>
+  </div>
+  <div id="notesWorkspace" hidden>
+    <p id="notesGlobalMessage" class="note-message" role="status"></p>
+    <div class="note-layout">
+      <aside class="notes-panel note-sidebar" aria-label="My saved notes">
+        <div class="note-sidebar-head">
+          <h2>Saved notes</h2>
+          <button type="button" class="btn primary" id="noteNew">+ New</button>
+        </div>
+        <input id="noteSearch" class="notes-input" type="search" placeholder="Search titles, categories or text..." aria-label="Search notes">
+        <div class="note-list" id="noteList"></div>
+        <p class="note-message" id="noteListEmpty">No notes yet.</p>
+        <div class="note-backups">
+          <button type="button" class="btn soft" id="noteBackup">Export backup</button>
+          <button type="button" class="btn soft" id="noteImport">Import backup</button>
+          <input type="file" id="noteImportFile" accept=".json,application/json" hidden>
+        </div>
+      </aside>
+      <div class="notes-panel note-editor">
+        <div id="noteEditorEmpty" class="note-empty">
+          <h2>Everything starts with an idea.</h2>
+          <p>Choose a saved note, or create a new one.</p>
+        </div>
+        <div id="noteEditor" hidden>
+          <div class="note-editor-head">
+            <h2>Note editor</h2>
+            <p id="noteSaveStatus" class="note-message" role="status"></p>
+          </div>
+          <div class="note-fields">
+            <div><label for="noteTitle">Title</label><input id="noteTitle" class="notes-input" type="text" maxlength="150" placeholder="Untitled note"></div>
+            <div><label for="noteCategory">Category</label><input id="noteCategory" class="notes-input" type="text" maxlength="80" placeholder="Ideas"></div>
+          </div>
+          <label for="noteBody">Your idea or note</label>
+          <textarea id="noteBody" class="notes-input" maxlength="100000" placeholder="Start writing..."></textarea>
+          <div class="note-editor-actions">
+            <button type="button" class="btn primary" id="noteSave">Save now</button>
+            <button type="button" class="btn soft" id="noteTxt">Export TXT</button>
+            <button type="button" class="btn soft" id="notePdf">Save as PDF</button>
+            <button type="button" class="btn soft note-danger" id="noteDelete">Delete</button>
+            <button type="button" class="btn soft" id="noteCopy" hidden>Save as new copy</button>
+            <button type="button" class="btn soft" id="noteReload" hidden>Discard draft and reload</button>
+          </div>
+          <p class="notes-caption">Changes are saved to your cloud account after you stop typing. For PDF, choose “Save as PDF” in your browser’s print dialog.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 </main>
 <footer class="footer">
   <div class="container footer-inner"><span>Raphtronics Hub</span><span>Hosted on GitHub Pages</span></div>
@@ -346,5 +484,8 @@ h1 span { color: var(--accent); }
   window.addEventListener("pageshow", event => { if (event.persisted) lockDownloads(); });
   lockDownloads();
 </script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="notes-config.js"></script>
+<script defer src="notes.js"></script>
 </body>
 </html>
