@@ -225,16 +225,16 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
   <div id="resourcesView">
   <section class="hero" aria-labelledby="heroTitle">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="status-dot"></span> My resource library</p>
+      <p class="eyebrow"><span class="status-dot"></span> Raphtronics resource library</p>
       <h1 id="heroTitle">Useful resources.<br><span>One place.</span></h1>
       <p>Access my software utilities, scripts and documents from any device.</p>
     </div>
     <div class="access-card" id="loginSection">
       <div class="access-icon" aria-hidden="true"><span class="lock-glyph"></span></div>
       <h2>Open your library</h2>
-      <p>Enter the PIN to reveal the available downloads.</p>
+      <p>Enter password to reveal the available downloads.</p>
       <form id="pinForm">
-        <label class="field-label" for="pinInput">Access PIN</label>
+        <label class="field-label" for="pinInput">Access Password</label>
         <div class="pin-wrap">
           <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN" aria-describedby="pinError" required>
           <button type="button" id="showPin" aria-label="Show PIN" aria-pressed="false">Show</button>
@@ -242,7 +242,7 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
         <div id="pinError" role="status"></div>
         <button class="btn primary" type="submit">Unlock downloads <span aria-hidden="true">→</span></button>
       </form>
-      <p class="small-print">The PIN hides the page's links only. It does not secure public files.</p>
+      <!-- <p class="small-print">The PIN hides the page's links only. It does not secure public files.</p> -->
       <noscript><p>Enable JavaScript to reveal the downloads.</p></noscript>
     </div>
     <div class="access-card access-open" id="unlockedSection" hidden>
@@ -301,7 +301,7 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
       </article>
     </div>
     <div class="empty" id="emptyState" hidden>No resources match your search.</div>
-    <p class="notice">Files in a public GitHub repository are accessible through their direct URLs.</p>
+    <!-- <p class="notice">Files in a public GitHub repository are accessible through their direct URLs.</p> -->
   </section>
 </div>
 <section class="cloud-notes" id="notesView" aria-labelledby="notesTitle" hidden>
@@ -322,7 +322,7 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
   </div>
   <div class="notes-panel notes-auth" id="notesLogin" hidden>
     <h2>Sign in to your notebook</h2>
-    <p>Use your personal Supabase account. Your notes are separate from the downloads PIN.</p>
+    <!-- <p>Use your personal Supabase account. Your notes are separate from the downloads PIN.</p> -->
     <form id="notesLoginForm">
       <label for="notesEmail">Email address</label>
       <input class="notes-input" type="email" id="notesEmail" autocomplete="username" required>
@@ -331,7 +331,7 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
       <button class="btn primary" type="submit" id="notesLoginButton">Sign in</button>
       <p class="note-message" id="notesAuthMessage" role="status"></p>
     </form>
-    <p class="notes-caption">Use Sign out when accessing notes from a shared device.</p>
+    <!-- <p class="notes-caption">Use Sign out when accessing notes from a shared device.</p> -->
   </div>
   <div id="notesWorkspace" hidden>
     <p id="notesGlobalMessage" class="note-message" role="status"></p>
@@ -387,7 +387,7 @@ button:disabled { opacity:.6; cursor:not-allowed; transform:none; }
 </footer>
 <script>
   // Change this demonstration PIN. It is visible in the public source code.
-  const CORRECT_PIN = "am@ladis?";
+  const CORRECT_PIN = "amaladis";
   const byId = id => document.getElementById(id);
   const pinInput = byId("pinInput");
   const pinError = byId("pinError");
